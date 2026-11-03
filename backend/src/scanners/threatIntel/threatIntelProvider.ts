@@ -334,6 +334,8 @@ export class ThreatIntelManager {
   private providers: IThreatIntelProvider[] = [];
   private hashMemoryCache = new LruCache<string, ThreatIntelResult | null>({ maxSize: 2000, defaultTtlMs: 10 * 60 * 1000 });
   private domainMemoryCache = new LruCache<string, ThreatIntelResult | null>({ maxSize: 2000, defaultTtlMs: 10 * 60 * 1000 });
+  private inFlightHashLookups = new Map<string, Promise<ThreatIntelResult | null>>();
+  private inFlightDomainLookups = new Map<string, Promise<ThreatIntelResult | null>>();
 
   constructor() {
     this.providers.push(new LocalSignatureIntelProvider());
@@ -349,6 +351,23 @@ export class ThreatIntelManager {
       metricsCollector.recordCacheLookup(true);
       return memCached;
     }
+
+    // Attach to existing in-flight promise if lookup is already running
+    const inFlight = this.inFlightHashLookups.get(normalizedHash);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const lookupPromise = this.performHashLookup(normalizedHash);
+    this.inFlightHashLookups.set(normalizedHash, lookupPromise);
+    try {
+      return await lookupPromise;
+    } finally {
+      this.inFlightHashLookups.delete(normalizedHash);
+    }
+  }
+
+  private async performHashLookup(normalizedHash: string): Promise<ThreatIntelResult | null> {
 
     // 2. Check local DB cache (TTL 24 hours) with selective column projection
     try {
@@ -440,6 +459,22 @@ export class ThreatIntelManager {
       return memCached;
     }
 
+    // Attach to existing in-flight promise if lookup is already running
+    const inFlight = this.inFlightDomainLookups.get(normalizedDomain);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const lookupPromise = this.performDomainLookup(normalizedDomain);
+    this.inFlightDomainLookups.set(normalizedDomain, lookupPromise);
+    try {
+      return await lookupPromise;
+    } finally {
+      this.inFlightDomainLookups.delete(normalizedDomain);
+    }
+  }
+
+  private async performDomainLookup(normalizedDomain: string): Promise<ThreatIntelResult | null> {
     // 2. Check persistent DB cache (TTL 24 hours for malicious, 2 hours for verified clean) with selective column projection
     try {
       const dbCached = await prisma.threatIntelligence.findFirst({

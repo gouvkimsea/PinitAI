@@ -1,6 +1,7 @@
 import os
 import sys
 import uuid
+import hashlib
 from collections import deque
 from typing import Dict, List, Optional
 from datetime import datetime, timezone
@@ -65,6 +66,41 @@ DATASET_STORE: List[TrainingItem] = get_training_dataset()
 # Dict index for O(1) dataset item lookup (vs O(n) linear scan)
 DATASET_INDEX: Dict[str, int] = {item.id: i for i, item in enumerate(DATASET_STORE)}
 
+# Fast in-memory deduplication caches for identical messages and URLs
+AI_MESSAGE_CACHE: Dict[str, ScanResponse] = {}
+AI_URL_CACHE: Dict[str, ScanResponse] = {}
+MAX_AI_CACHE_SIZE = 1000
+
+def get_or_analyze_message(content: str) -> ScanResponse:
+    cache_key = hashlib.sha256(content.strip().encode('utf-8')).hexdigest()
+    if cache_key in AI_MESSAGE_CACHE:
+        cached = AI_MESSAGE_CACHE[cache_key]
+        return cached.model_copy(update={
+            "id": str(uuid.uuid4()),
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        })
+    res = analyze_message(content)
+    if len(AI_MESSAGE_CACHE) >= MAX_AI_CACHE_SIZE:
+        for k in list(AI_MESSAGE_CACHE.keys())[:100]:
+            AI_MESSAGE_CACHE.pop(k, None)
+    AI_MESSAGE_CACHE[cache_key] = res
+    return res
+
+def get_or_analyze_url(url: str) -> ScanResponse:
+    cache_key = hashlib.sha256(url.strip().lower().encode('utf-8')).hexdigest()
+    if cache_key in AI_URL_CACHE:
+        cached = AI_URL_CACHE[cache_key]
+        return cached.model_copy(update={
+            "id": str(uuid.uuid4()),
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        })
+    res = analyze_url(url.strip())
+    if len(AI_URL_CACHE) >= MAX_AI_CACHE_SIZE:
+        for k in list(AI_URL_CACHE.keys())[:100]:
+            AI_URL_CACHE.pop(k, None)
+    AI_URL_CACHE[cache_key] = res
+    return res
+
 def store_scan(scan: ScanResponse):
     if len(SCANS_STORE) >= MAX_CACHED_SCANS:
         # Evict oldest 100 items (FIFO)
@@ -109,7 +145,7 @@ def health():
 def endpoint_analyze_message(req: MessageScanRequest):
     if not req.content or not req.content.strip():
         raise HTTPException(status_code=400, detail="Content cannot be empty.")
-    result = analyze_message(req.content)
+    result = get_or_analyze_message(req.content)
     store_scan(result)
     return result
 
@@ -117,7 +153,7 @@ def endpoint_analyze_message(req: MessageScanRequest):
 def endpoint_analyze_url(req: UrlScanRequest):
     if not req.url or not req.url.strip():
         raise HTTPException(status_code=400, detail="URL cannot be empty.")
-    result = analyze_url(req.url.strip())
+    result = get_or_analyze_url(req.url.strip())
     store_scan(result)
     return result
 

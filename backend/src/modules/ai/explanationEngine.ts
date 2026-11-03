@@ -23,6 +23,7 @@ export interface ExplanationResult {
 export class ExplanationEngine {
   private readonly ENGINE_VERSION = '2.1.0-grounded';
   private explanationCache = new LruCache<string, AiStructuredExplanation>({ maxSize: 1000, defaultTtlMs: 3600_000 });
+  private inFlightExplanations = new Map<string, Promise<AiStructuredExplanation>>();
 
   /**
    * Generates a fully structured 5-part AI explanation strictly grounded in deterministic evidence.
@@ -62,6 +63,27 @@ export class ExplanationEngine {
       metricsCollector.recordAiCall(0, true);
       return cached;
     }
+
+    const inFlight = this.inFlightExplanations.get(cacheKey);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const promise = this._generateStructuredExplanationInternal(ctx, cacheKey, startTime, metricsCollector);
+    this.inFlightExplanations.set(cacheKey, promise);
+    try {
+      return await promise;
+    } finally {
+      this.inFlightExplanations.delete(cacheKey);
+    }
+  }
+
+  private async _generateStructuredExplanationInternal(
+    ctx: ExplanationContext,
+    cacheKey: string,
+    startTime: number,
+    metricsCollector: MetricsCollector
+  ): Promise<AiStructuredExplanation> {
 
     const isKm = ctx.language === 'km' || ctx.language === 'km-en';
 

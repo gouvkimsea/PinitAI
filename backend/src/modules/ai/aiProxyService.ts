@@ -73,13 +73,15 @@ import { LruCache } from '../../utils/lruCache';
 export class AiProxyService {
   private messageCache = new LruCache<string, any>({ maxSize: 1000, defaultTtlMs: 15 * 60 * 1000 });
   private urlCache = new LruCache<string, any>({ maxSize: 1000, defaultTtlMs: 15 * 60 * 1000 });
+  private inFlightMessages = new Map<string, Promise<any>>();
+  private inFlightUrls = new Map<string, Promise<any>>();
 
   private get aiBase(): string {
     return config.aiEngineUrl.replace(/\/+$/, '');
   }
 
   /**
-   * Forwards message to Python AI Engine with in-memory LRU response caching
+   * Forwards message to Python AI Engine with in-memory LRU response caching & single-flight deduplication
    */
   async analyzeMessage(content: string): Promise<any> {
     const cacheKey = crypto.createHash('sha256').update(content.trim()).digest('hex');
@@ -90,31 +92,46 @@ export class AiProxyService {
       return cached;
     }
 
-    metricsCollector.recordCacheLookup(false);
-
-    const res = await fetchWithTimeout(
-      `${this.aiBase}/api/analyze/message`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content }),
-      },
-      config.timeouts.aiRequestTimeoutMs,
-      'AI Engine /analyze/message'
-    );
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error((errData as any).detail || `AI Engine returned HTTP ${res.status}`);
+    const inFlight = this.inFlightMessages.get(cacheKey);
+    if (inFlight) {
+      metricsCollector.recordCacheLookup(true);
+      return inFlight;
     }
 
-    const data = await res.json();
-    this.messageCache.set(cacheKey, data);
-    return data;
+    const promise = (async () => {
+      try {
+        metricsCollector.recordCacheLookup(false);
+
+        const res = await fetchWithTimeout(
+          `${this.aiBase}/api/analyze/message`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content }),
+          },
+          config.timeouts.aiRequestTimeoutMs,
+          'AI Engine /analyze/message'
+        );
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error((errData as any).detail || `AI Engine returned HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        this.messageCache.set(cacheKey, data);
+        return data;
+      } finally {
+        this.inFlightMessages.delete(cacheKey);
+      }
+    })();
+
+    this.inFlightMessages.set(cacheKey, promise);
+    return promise;
   }
 
   /**
-   * Forwards URL to Python AI Engine with in-memory LRU response caching
+   * Forwards URL to Python AI Engine with in-memory LRU response caching & single-flight deduplication
    */
   async analyzeUrl(url: string): Promise<any> {
     const cacheKey = crypto.createHash('sha256').update(url.trim().toLowerCase()).digest('hex');
@@ -125,27 +142,42 @@ export class AiProxyService {
       return cached;
     }
 
-    metricsCollector.recordCacheLookup(false);
-
-    const res = await fetchWithTimeout(
-      `${this.aiBase}/api/analyze/url`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url }),
-      },
-      config.timeouts.aiRequestTimeoutMs,
-      'AI Engine /analyze/url'
-    );
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error((errData as any).detail || `AI Engine returned HTTP ${res.status}`);
+    const inFlight = this.inFlightUrls.get(cacheKey);
+    if (inFlight) {
+      metricsCollector.recordCacheLookup(true);
+      return inFlight;
     }
 
-    const data = await res.json();
-    this.urlCache.set(cacheKey, data);
-    return data;
+    const promise = (async () => {
+      try {
+        metricsCollector.recordCacheLookup(false);
+
+        const res = await fetchWithTimeout(
+          `${this.aiBase}/api/analyze/url`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url }),
+          },
+          config.timeouts.aiRequestTimeoutMs,
+          'AI Engine /analyze/url'
+        );
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error((errData as any).detail || `AI Engine returned HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        this.urlCache.set(cacheKey, data);
+        return data;
+      } finally {
+        this.inFlightUrls.delete(cacheKey);
+      }
+    })();
+
+    this.inFlightUrls.set(cacheKey, promise);
+    return promise;
   }
 
   /**

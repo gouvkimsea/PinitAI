@@ -4,6 +4,7 @@ import { detectBrandImpersonation, extractDomainParts } from './brandDetector';
 import { probeUrlSafely } from './networkProbe';
 import { domainAgeService } from './domainAgeService';
 import { urlNormalizer, normalizeUrlString } from './urlNormalizer';
+import { LruCache } from '../../utils/lruCache';
 import {
   BrandImpersonationMatch,
   DomainAgeInfo,
@@ -80,10 +81,47 @@ export function calculateShannonEntropy(str: string): number {
 }
 
 export class UrlIntelligence {
+  private resultCache = new LruCache<string, UrlIntelligenceResult>({
+    maxSize: 1000,
+    defaultTtlMs: 10 * 60 * 1000,
+  });
+  private inFlightScans = new Map<string, Promise<UrlIntelligenceResult>>();
+
   /**
    * Performs an exhaustive multi-dimensional intelligence scan on a URL across all 25 dimensions.
    */
   async analyze(
+    rawUrl: string,
+    options: { skipNetworkProbe?: boolean; skipDomainAge?: boolean } = {}
+  ): Promise<UrlIntelligenceResult> {
+    const clean = (rawUrl || '').trim();
+    if (!clean) {
+      return this.analyzeInternal(rawUrl, options);
+    }
+
+    const cacheKey = `${clean}|probe:${Boolean(options.skipNetworkProbe)}|age:${Boolean(options.skipDomainAge)}`;
+    const cached = this.resultCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const inFlight = this.inFlightScans.get(cacheKey);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const scanPromise = this.analyzeInternal(rawUrl, options);
+    this.inFlightScans.set(cacheKey, scanPromise);
+    try {
+      const res = await scanPromise;
+      this.resultCache.set(cacheKey, res);
+      return res;
+    } finally {
+      this.inFlightScans.delete(cacheKey);
+    }
+  }
+
+  private async analyzeInternal(
     rawUrl: string,
     options: { skipNetworkProbe?: boolean; skipDomainAge?: boolean } = {}
   ): Promise<UrlIntelligenceResult> {

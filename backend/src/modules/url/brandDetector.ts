@@ -274,10 +274,16 @@ const COMBISQUATTING_KEYWORDS = [
 /**
  * Computes the Levenshtein edit distance between two strings.
  */
+const levCache = new Map<string, number>();
+
 export function calculateLevenshteinDistance(a: string, b: string): number {
   if (a === b) return 0;
   if (a.length === 0) return b.length;
   if (b.length === 0) return a.length;
+
+  const cacheKey = a.length <= b.length ? `${a}|${b}` : `${b}|${a}`;
+  const cached = levCache.get(cacheKey);
+  if (cached !== undefined) return cached;
 
   const matrix: number[][] = [];
 
@@ -303,7 +309,12 @@ export function calculateLevenshteinDistance(a: string, b: string): number {
     }
   }
 
-  return matrix[b.length][a.length];
+  const result = matrix[b.length][a.length];
+  if (levCache.size >= 2000) {
+    levCache.clear();
+  }
+  levCache.set(cacheKey, result);
+  return result;
 }
 
 /**

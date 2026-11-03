@@ -18,18 +18,22 @@ export class CommunityReportDetector implements IDetector {
 
   async detect(input: NormalizedInput, _context: PipelineContext): Promise<DetectorResult | null> {
     const startTime = Date.now();
-    const targetsToCheck: string[] = [];
-
-    if (input.urlDomain) targetsToCheck.push(input.urlDomain);
-    if (input.normalizedUrl) targetsToCheck.push(input.normalizedUrl);
-    if (input.extractedUrls.length > 0) targetsToCheck.push(...input.extractedUrls);
-    if (input.extractedPhoneNumbers.length > 0) targetsToCheck.push(...input.extractedPhoneNumbers);
-    if (input.sanitizedFileName) targetsToCheck.push(input.sanitizedFileName);
+    const rawTargets = [
+      input.urlDomain,
+      input.normalizedUrl,
+      ...input.extractedUrls,
+      ...input.extractedPhoneNumbers,
+      input.sanitizedFileName,
+    ];
+    // Deduplicate and filter non-empty targets to avoid redundant OR database lookups
+    const targetsToCheck = Array.from(
+      new Set(rawTargets.filter((t): t is string => Boolean(t && t.trim())))
+    );
 
     let matchingReports: Array<{ id: string; scamType: string; description: string }> = [];
 
     if (targetsToCheck.length > 0) {
-      const cacheKey = targetsToCheck.sort().join('|');
+      const cacheKey = targetsToCheck.slice().sort().join('|');
       const cached = this.reportCache.get(cacheKey);
       if (cached) {
         metricsCollector.recordCacheLookup(true);
@@ -37,19 +41,24 @@ export class CommunityReportDetector implements IDetector {
       } else {
         metricsCollector.recordCacheLookup(false);
         try {
-          matchingReports = await prisma.scamReport.findMany({
-            where: {
-              OR: targetsToCheck.map((t) => ({
-                target: { contains: t },
-              })),
-            },
-            select: {
-              id: true,
-              scamType: true,
-              description: true,
-            },
-            take: 10,
-          });
+          matchingReports = await Promise.race([
+            prisma.scamReport.findMany({
+              where: {
+                OR: targetsToCheck.map((t) => ({
+                  target: { contains: t },
+                })),
+              },
+              select: {
+                id: true,
+                scamType: true,
+                description: true,
+              },
+              take: 10,
+            }),
+            new Promise<any[]>((_, reject) =>
+              setTimeout(() => reject(new Error('Community DB query timed out')), 1500)
+            ),
+          ]);
           this.reportCache.set(cacheKey, matchingReports);
         } catch {
           // Fallback gracefully
