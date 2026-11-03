@@ -27,6 +27,7 @@ export class ScamIntelligenceService {
   private cache: CachedPattern[] = [];
   private lastCacheRefresh = 0;
   private readonly CACHE_TTL_MS = 60_000; // 1 minute background freshness guarantee
+  private refreshPromise: Promise<void> | null = null;
 
   private constructor() {}
 
@@ -152,28 +153,38 @@ export class ScamIntelligenceService {
    * Refreshes the in-memory compiled regex cache from the database.
    */
   public async refreshCache(): Promise<void> {
-    try {
-      const rows = await prisma.scamPattern.findMany({
-        where: { status: 'active' },
-        orderBy: { createdAt: 'desc' },
-      });
-
-      this.cache = this.compileRecords(
-        rows.map((r) => ({
-          ...r,
-          severity: r.severity as PatternSeverity,
-          status: r.status as PatternStatus,
-          createdAt: r.createdAt.toISOString(),
-          updatedAt: r.updatedAt.toISOString(),
-        }))
-      );
-      this.lastCacheRefresh = Date.now();
-    } catch (err) {
-      logger.error('Failed to refresh scam intelligence cache from database', { error: err });
-      if (this.cache.length === 0) {
-        this.loadInMemoryFallback();
-      }
+    if (this.refreshPromise) {
+      return this.refreshPromise;
     }
+
+    this.refreshPromise = (async () => {
+      try {
+        const rows = await prisma.scamPattern.findMany({
+          where: { status: 'active' },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        this.cache = this.compileRecords(
+          rows.map((r) => ({
+            ...r,
+            severity: r.severity as PatternSeverity,
+            status: r.status as PatternStatus,
+            createdAt: r.createdAt.toISOString(),
+            updatedAt: r.updatedAt.toISOString(),
+          }))
+        );
+        this.lastCacheRefresh = Date.now();
+      } catch (err) {
+        logger.error('Failed to refresh scam intelligence cache from database', { error: err });
+        if (this.cache.length === 0) {
+          this.loadInMemoryFallback();
+        }
+      } finally {
+        this.refreshPromise = null;
+      }
+    })();
+
+    return this.refreshPromise;
   }
 
   private loadInMemoryFallback(): void {

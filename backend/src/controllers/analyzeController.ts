@@ -301,14 +301,19 @@ export class AnalyzeController {
       });
 
       const messageResult = messageScamEngine.analyze(content);
+      const finalRiskScore = Math.max(result.risk_score || 0, messageResult.riskScore || 0);
+      const finalThreatLevel = finalRiskScore >= 80 ? 'MALICIOUS' : finalRiskScore >= 60 ? 'HIGH_RISK' : finalRiskScore >= 40 ? 'SUSPICIOUS' : (result.threatLevel || 'SAFE');
 
       sendAnalysisResponse(
         res,
         {
           ...result,
-          riskLevel: messageResult.riskLevel,
-          riskScore: messageResult.riskScore,
-          confidence: messageResult.confidence,
+          risk_score: finalRiskScore,
+          riskScore: finalRiskScore,
+          threat_level: finalThreatLevel,
+          threatLevel: finalThreatLevel,
+          riskLevel: finalThreatLevel,
+          confidence: Math.max(result.confidence || 0, messageResult.confidence || 0),
           scamCategories: messageResult.scamCategories,
           extractedEntities: messageResult.extractedEntities,
           messageEvidence: messageResult.evidence,

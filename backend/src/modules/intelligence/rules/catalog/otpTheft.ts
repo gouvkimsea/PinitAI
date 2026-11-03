@@ -11,7 +11,7 @@ export const otpTheftRules: IScamRule[] = [
     version: '1.0.0',
     tags: ['otp_theft', '2fa', 'verification_code'],
     patterns: [
-      /\b(?:(?:send|reply with|share|forward|provide|give|enter)(?: me| us)? (?:the |this )?(?:\d+-digit )?(?:otp|verification|auth|sms|login)?\s*code|what is the (?:otp|code) you just received)\b/i,
+      /\b(?:(?:send|reply with|share|forward|provide|give|enter)(?: me| us)? (?:the |this |your )?(?:\d+-digit )?(?:otp|verification|auth|sms|login)\b(?:\s*(?:code|password|passcode))?|what is the (?:otp|code) you just received)\b/i,
       /\b(?:forward the code sent to your phone|read the security digits to me|share the one-time passcode|reply with (?:this|the) otp|send (?:me )?(?:the )?\d+-digit code)\b/i,
     ],
     customFilter: (context) => {

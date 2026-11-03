@@ -11,8 +11,8 @@ export const giveawayScamsRules: IScamRule[] = [
     version: '1.0.0',
     tags: ['giveaway_scams', 'lottery', 'free_iphone'],
     patterns: [
-      /\b(?:congratulations! you won (?:a free iphone|\$1,000,000|the international lottery)|you have been selected as the lucky winner)\b/i,
-      /\b(?:spin the wheel to claim prize|claim your free gift card within 10 minutes|pay processing fee to receive your reward)\b/i,
+      /\b(?:congratulations!?\s+you(?:\s+have)?\s+won (?:a free iphone|\$1,000,000|the international (?:mega )?lottery)|you have been selected as the lucky winner)\b/i,
+      /\b(?:spin the wheel to claim prize|claim your free gift card within 10 minutes|(?:pay|wire|send)\s+(?:a\s+)?(?:\$\d+\s+)?processing fee\s+(?:via\s+[^.]+\s+)?to\s+(?:receive|claim)\s+your\s+(?:reward|jackpot|prize))\b/i,
     ],
     testCases: [
       {

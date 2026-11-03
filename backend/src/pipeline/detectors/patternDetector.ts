@@ -11,8 +11,21 @@ export class ScamPatternDetector implements IDetector {
   }
 
   async detect(input: NormalizedInput, _context: PipelineContext): Promise<DetectorResult | null> {
-    const textToEvaluate = `${input.normalizedText || ''} ${input.normalizedUrl || ''} ${input.raw || ''}`;
-    if (!textToEvaluate.trim()) {
+    const parts: string[] = [];
+    if (input.normalizedText) {
+      parts.push(input.normalizedText);
+    }
+    if (input.deobfuscatedText && !parts.some(p => p.includes(input.deobfuscatedText!))) {
+      parts.push(input.deobfuscatedText);
+    }
+    if (input.raw && input.raw !== input.normalizedText && !parts.some(p => p.includes(input.raw))) {
+      parts.push(input.raw);
+    }
+    if (input.normalizedUrl && !parts.some(p => p.includes(input.normalizedUrl))) {
+      parts.push(input.normalizedUrl);
+    }
+    const textToEvaluate = parts.join(' ').trim();
+    if (!textToEvaluate) {
       return null;
     }
 
@@ -20,8 +33,8 @@ export class ScamPatternDetector implements IDetector {
     const [comparison, modularVerdict] = await Promise.all([
       scamIntelligenceService.matchContent(textToEvaluate),
       scamIntelligenceEngine.evaluate({
-        text: input.raw || '',
-        normalizedText: input.normalizedText,
+        text: textToEvaluate,
+        normalizedText: input.normalizedText || textToEvaluate,
         url: input.normalizedUrl,
         qr: input.type === 'QR' ? input.raw : undefined,
       }),

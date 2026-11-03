@@ -11,7 +11,7 @@ export const phishingRules: IScamRule[] = [
     version: '1.0.0',
     tags: ['phishing', 'credentials', 'portal'],
     patterns: [
-      /\b(?:urgent security update|click here to verify your (?:account|identity)|re-authenticate to prevent suspension|confirm your login details|verify your account immediately|verify ownership(?: here)?|before account lock)\b/i,
+      /\b(?:urgent security update|click here to verify your (?:(?:bank |banking )?account|identity)|re-authenticate to prevent suspension|confirm your login details|verify your account immediately|verify ownership(?: here)?|before account lock|(?:bank )?account (?:has been |is )(?:suspended|locked|frozen|restricted)|(?:bank|account) is (?:locked|suspended|frozen|restricted))\b/i,
       /\b(?:your mailbox is full|storage quota exceeded|validate your email credentials|fb-support|security-portal|verify-security)\b/i,
     ],
     testCases: [

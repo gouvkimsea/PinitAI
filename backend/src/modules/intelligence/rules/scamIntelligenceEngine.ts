@@ -31,32 +31,43 @@ export class ScamIntelligenceEngine {
     const traces: RuleExecutionTrace[] = [];
     const triggeredEvidence: RuleEvidence[] = [];
 
-    for (const rule of activeRules) {
-      const ruleStart = Date.now();
-      try {
-        const detection = await rule.detect(context);
-        const durationMs = Date.now() - ruleStart;
+    const evaluationResults = await Promise.all(
+      activeRules.map(async (rule) => {
+        const ruleStart = Date.now();
+        try {
+          const detection = await rule.detect(context);
+          const durationMs = Date.now() - ruleStart;
 
-        feedbackTracker.recordExecution(rule.id, detection.matched, durationMs);
+          feedbackTracker.recordExecution(rule.id, detection.matched, durationMs);
 
-        traces.push({
-          ruleId: rule.id,
-          category: rule.category,
-          severity: rule.severity,
-          version: rule.version,
-          matched: detection.matched,
-          confidence: detection.confidence,
-          durationMs,
-          snippets: detection.evidence?.snippets,
-        });
-
-        if (detection.matched && detection.evidence) {
-          triggeredEvidence.push(detection.evidence);
+          return {
+            trace: {
+              ruleId: rule.id,
+              category: rule.category,
+              severity: rule.severity,
+              version: rule.version,
+              matched: detection.matched,
+              confidence: detection.confidence,
+              durationMs,
+              snippets: detection.evidence?.snippets,
+            },
+            evidence: detection.matched && detection.evidence ? detection.evidence : null,
+          };
+        } catch (err) {
+          const durationMs = Date.now() - ruleStart;
+          feedbackTracker.recordExecution(rule.id, false, durationMs);
+          logger.error(`Error evaluating rule [${rule.id}]`, { error: err });
+          return null;
         }
-      } catch (err) {
-        const durationMs = Date.now() - ruleStart;
-        feedbackTracker.recordExecution(rule.id, false, durationMs);
-        logger.error(`Error evaluating rule [${rule.id}]`, { error: err });
+      })
+    );
+
+    for (const res of evaluationResults) {
+      if (res) {
+        traces.push(res.trace);
+        if (res.evidence) {
+          triggeredEvidence.push(res.evidence);
+        }
       }
     }
 

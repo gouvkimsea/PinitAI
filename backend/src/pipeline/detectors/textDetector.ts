@@ -18,7 +18,7 @@ export class TextAnalysisDetector implements IDetector {
 
     const startTime = Date.now();
     let result = coreTextDetector.detectTextThreats(textToScan);
-    if (input.deobfuscatedText && input.deobfuscatedText !== textToScan) {
+    if (input.deobfuscatedText && input.deobfuscatedText.trim().toLowerCase() !== textToScan.trim().toLowerCase()) {
       const deobfResult = coreTextDetector.detectTextThreats(input.deobfuscatedText);
       if (deobfResult.structured.score > result.structured.score) {
         result = deobfResult;

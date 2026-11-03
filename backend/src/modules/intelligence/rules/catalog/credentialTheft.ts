@@ -11,7 +11,7 @@ export const credentialTheftRules: IScamRule[] = [
     version: '1.0.0',
     tags: ['credential_theft', 'password', 'pin'],
     patterns: [
-      /\b(?:send (?:me )?(?:your )?(?:current )?password|provide your (?:current )?(?:login )?(?:password|credentials|(?:atm |banking )?pin (?:code)?)|what is your account password|enter your password to proceed)\b/i,
+      /\b(?:send (?:me )?(?:your )?(?:current )?(?:otp )?password|provide your (?:current )?(?:login )?(?:password|credentials|(?:atm |banking )?pin (?:code)?)|what is your account password|enter your password to proceed|verify your (?:bank )?account password)\b/i,
       /\b(?:share your security questions and answers|type your username and password here|reply with your credentials)\b/i,
     ],
     testCases: [

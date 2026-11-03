@@ -1,5 +1,6 @@
 import { DetectionItem } from '../../types';
 import { messageScamEngine } from '../message/messageScamEngine';
+import { LruCache } from '../../utils/lruCache';
 
 export type TextSeverity = 'safe' | 'low' | 'medium' | 'high' | 'critical' | 'needs_review';
 
@@ -435,6 +436,10 @@ export class TextDetector {
    * Evaluates text and returns full structured scam detection results
    */
   analyzeStructured(text: string): StructuredTextScamResult {
+    return this._analyzeCore(text).structured;
+  }
+
+  private _analyzeCore(text: string): { structured: StructuredTextScamResult; matchedRules: PatternRule[] } {
     const language = this.detectLanguage(text);
     const suspiciousPhrases: string[] = [];
     const detectedPatterns = new Set<string>();
@@ -458,9 +463,12 @@ export class TextDetector {
     let maxRuleWeight = 0;
     let criticalRuleCount = 0;
 
+    const matchedRules: PatternRule[] = [];
+
     for (const rule of RULES) {
       const match = text.match(rule.regex);
       if (match) {
+        matchedRules.push(rule);
         if (match[0]) {
           suspiciousPhrases.push(match[0].trim());
         }
@@ -659,44 +667,41 @@ export class TextDetector {
       ? `Flagged ${detectedPatterns.size} suspicious pattern archetypes with ${suspiciousPhrases.length} extracted phrases.`
       : 'Message content verified clean of known social engineering patterns.';
 
-    return {
-      detected_patterns: Array.from(detectedPatterns),
-      suspicious_phrases: Array.from(new Set(suspiciousPhrases)),
-      scam_category: finalCategory,
-      severity,
-      confidence,
-      evidence: {
-        summary,
-        indicators,
-        suspicious_phrases: Array.from(new Set(suspiciousPhrases)),
-        category_scores: categoryScores,
-        reasoning,
-      },
-      recommended_action: recommendedAction,
-      score: rawScore,
-      language,
-    };
-  }
+      return {
+        structured: {
+          detected_patterns: Array.from(detectedPatterns),
+          suspicious_phrases: Array.from(new Set(suspiciousPhrases)),
+          scam_category: finalCategory,
+          severity,
+          confidence,
+          evidence: {
+            summary,
+            indicators,
+            suspicious_phrases: Array.from(new Set(suspiciousPhrases)),
+            category_scores: categoryScores,
+            reasoning,
+          },
+          recommended_action: recommendedAction,
+          score: rawScore,
+          language,
+        },
+        matchedRules,
+      };
+    }
 
   /**
    * Evaluates text for phishing, social engineering, and scam indicators (Legacy compatibility)
    */
   analyze(text: string): TextDetectionResult {
-    const structured = this.analyzeStructured(text);
-    const signals: DetectionItem[] = [];
-
-    for (const rule of RULES) {
-      if (rule.regex.test(text)) {
-        signals.push({
-          engine: 'TextLinguisticScanner',
-          category: rule.category,
-          severity: rule.severity === 'critical' ? 'critical' : rule.severity === 'high' ? 'high' : 'medium',
-          ruleId: rule.id,
-          title: rule.title,
-          description: rule.description,
-        });
-      }
-    }
+    const { structured, matchedRules } = this._analyzeCore(text);
+    const signals: DetectionItem[] = matchedRules.map((rule) => ({
+      engine: 'TextLinguisticScanner',
+      category: rule.category,
+      severity: rule.severity === 'critical' ? 'critical' : rule.severity === 'high' ? 'high' : 'medium',
+      ruleId: rule.id,
+      title: rule.title,
+      description: rule.description,
+    }));
 
     return {
       language: structured.language,
@@ -710,12 +715,18 @@ export class TextDetector {
     };
   }
 
+  private detectCache = new LruCache<string, any>({ maxSize: 1000, defaultTtlMs: 10 * 60 * 1000 });
+
   /**
-   * Unified detectTextThreats method
+   * Unified detectTextThreats method with bounded LRU caching
    */
   detectTextThreats(text: string) {
+    const cached = this.detectCache.get(text);
+    if (cached) {
+      return cached;
+    }
     const res = this.analyze(text);
-    return {
+    const finalRes = {
       ...res,
       score: res.structured.score,
       indicators: res.detectedIndicators,
@@ -724,6 +735,8 @@ export class TextDetector {
       isPhishingUrlDetected: /https?:\/\/[^\s]+/i.test(text),
       structured: res.structured,
     };
+    this.detectCache.set(text, finalRes);
+    return finalRes;
   }
 
   /**
