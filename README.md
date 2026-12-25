@@ -185,10 +185,10 @@ ScamCheck AI includes comprehensive test suites across both frontend and backend
 # 1. Run Python AI Engine tests (16 tests)
 python -m pytest ai_engine/tests/
 
-# 2. Run Backend Production & Security Integration tests (313 tests in 27 files)
+# 2. Run Backend Production & Security Integration tests (491 tests in 35 files)
 npm run backend:test
 
-# 3. Verify Code Quality & Linting (0 warnings, 0 errors across 170 files)
+# 3. Verify Code Quality & Linting (0 warnings, 0 errors)
 npx oxlint
 
 # 4. Verify Frontend Production Build & TypeScript Check
@@ -236,5 +236,5 @@ Navigate to the **Admin Ops** modal from the header:
 - **Stateless HMAC Password Resets**: Cryptographically signed recovery tokens without persistent database exposure.
 - **PII Scrubbing**: PII redactor automatically masks credit card numbers, passwords, OTPs, and SSNs before sending context to external LLM explainers.
 - **Hashed Secrets & IP Anonymization**: API keys and client IP addresses are stored exclusively as salted SHA-256 digests.
-- **Continuous Integration**: Automated GitHub Actions workflow (`.github/workflows/ci.yml`) enforces linting, type safety, and all 329 tests on every pull request.
+- **Continuous Integration**: Automated GitHub Actions workflow (`.github/workflows/ci.yml`) enforces linting, type safety, and all 507 tests on every pull request.
 

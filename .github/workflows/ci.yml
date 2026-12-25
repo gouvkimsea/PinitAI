@@ -84,6 +84,13 @@ jobs:
         working-directory: ./backend
         run: npx tsc --noEmit
 
+      - name: Initialize SQLite Test Database
+        working-directory: ./backend
+        env:
+          DATABASE_PROVIDER: sqlite
+          DATABASE_URL: "file:./test.db"
+        run: npx prisma db push --skip-generate
+
       - name: Run Vitest Suite
         working-directory: ./backend
         env:
