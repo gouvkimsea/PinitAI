@@ -20,11 +20,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
 
-  useEffect(() => {
+  if (initialMode !== prevInitialMode || isOpen !== prevIsOpen) {
+    setPrevInitialMode(initialMode);
+    setPrevIsOpen(isOpen);
     setMode(initialMode);
     setSubmitted(false);
-  }, [initialMode, isOpen]);
+  }
 
   // Handle escape key
   useEffect(() => {

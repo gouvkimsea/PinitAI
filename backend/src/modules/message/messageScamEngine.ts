@@ -344,7 +344,7 @@ export class MessageScamEngine {
 
     // Determine triggered scam categories (sorted by score)
     const sortedCategories = Object.entries(categoryScores)
-      .filter(([_, score]) => score > 0)
+      .filter(([, score]) => score > 0)
       .sort((a, b) => b[1] - a[1])
       .map(([cat]) => cat);
 

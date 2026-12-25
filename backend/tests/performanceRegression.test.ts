@@ -61,9 +61,7 @@ describe('PinIt Performance Regression & Latency Budget Test Suite', () => {
       const cleanDomain = 'safe-clean-example-test.org';
 
       // 1st lookup: evaluates providers and negative caches
-      const start1 = Date.now();
       const res1 = await threatIntel.checkDomain(cleanDomain);
-      const dur1 = Date.now() - start1;
       expect(res1).toBeNull();
 
       // 2nd lookup: served from memory cache immediately (0-15ms)

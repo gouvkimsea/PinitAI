@@ -25,7 +25,7 @@ const SENSITIVE_PATTERNS: Array<{ name: string; regex: RegExp; replace: string }
   // API Keys (e.g. sk_live_..., ak_live_..., key-..., etc.)
   {
     name: 'API_KEY',
-    regex: /\b(?:sk_live_|sk_test_|ak_live_|ak_test_|ghp_|gho_|xoxb-|xoxp-|AIzaSy)[A-Za-z0-9_-]{12,}\b|(?:api[_-]?key|secret[_-]?key)\s*[:=]\s*['"]?[A-Za-z0-9_\-]{10,}['"]?/gi,
+    regex: /\b(?:sk_live_|sk_test_|ak_live_|ak_test_|ghp_|gho_|xoxb-|xoxp-|AIzaSy)[A-Za-z0-9_-]{12,}\b|(?:api[_-]?key|secret[_-]?key)\s*[:=]\s*['"]?[A-Za-z0-9_-]{10,}['"]?/gi,
     replace: '[REDACTED_API_KEY]',
   },
   // 4-8 digit OTP verification codes

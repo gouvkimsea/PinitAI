@@ -5,7 +5,6 @@ process.env.RATE_LIMIT_MAX_REQUESTS = '1000';
 
 import request from 'supertest';
 import { createApp } from '../src/app';
-import prisma from '../src/database/client';
 import { metricsCollector } from '../src/modules/monitoring/metricsCollector';
 
 interface BenchmarkRunResult {

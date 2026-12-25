@@ -1,6 +1,5 @@
 import React, { useState, useRef } from 'react';
 import { 
-  FileText, 
   Globe, 
   QrCode, 
   MessageSquare, 
@@ -8,10 +7,8 @@ import {
   ShieldCheck, 
   AlertTriangle, 
   ShieldAlert, 
-  ArrowRight, 
   Loader2, 
   CheckCircle2, 
-  FileWarning, 
   X,
   Sparkles
 } from 'lucide-react';
@@ -22,16 +19,14 @@ interface ThreatScannerProps {
   onTabChange: (tab: ScanTab) => void;
 }
 
-export const ThreatScanner: React.FC<ThreatScannerProps> = ({ activeTab, onTabChange }) => {
+export const ThreatScanner: React.FC<ThreatScannerProps> = ({ activeTab, onTabChange: _onTabChange }) => {
   const [inputText, setInputText] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [qrPreview, setQrPreview] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanResult, setScanResult] = useState<ThreatAnalysisResult | null>(null);
   const [dragActive, setDragActive] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const qrInputRef = useRef<HTMLInputElement>(null);
 
   // Quick preset samples for instant evaluation
   const samplesByTab = {
@@ -95,11 +90,6 @@ export const ThreatScanner: React.FC<ThreatScannerProps> = ({ activeTab, onTabCh
 
   const handleQrFile = (file: File) => {
     setSelectedFile(file);
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      setQrPreview(e.target?.result as string);
-    };
-    reader.readAsDataURL(file);
     setScanResult(null);
   };
 
@@ -111,7 +101,6 @@ export const ThreatScanner: React.FC<ThreatScannerProps> = ({ activeTab, onTabCh
       setInputText(sampleText);
     } else if (activeTab === 'qr') {
       setSelectedFile(new File(['fake qr'], sampleText, { type: 'image/png' }));
-      setQrPreview('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="white"/><rect x="10" y="10" width="30" height="30" fill="black"/><rect x="60" y="10" width="30" height="30" fill="black"/><rect x="10" y="60" width="30" height="30" fill="black"/><rect x="45" y="45" width="10" height="10" fill="black"/></svg>');
     } else {
       setInputText(sampleText);
     }
@@ -219,20 +208,6 @@ export const ThreatScanner: React.FC<ThreatScannerProps> = ({ activeTab, onTabCh
         });
       }
     }, 1100);
-  };
-
-  const getActiveTabPlaceholder = () => {
-    switch (activeTab) {
-      case 'file':
-        return 'Drop your file here, or click to browse (PDF, DOCX, EXE, ZIP, etc.)...';
-      case 'url':
-        return 'Enter website URL or payment link to inspect (e.g., https://...)...';
-      case 'qr':
-        return 'Upload QR code image to inspect hidden redirect destination...';
-      case 'message':
-      default:
-        return 'Enter your texts... (Paste suspicious SMS, email body, WhatsApp message, or payment note)';
-    }
   };
 
   return (
@@ -357,7 +332,6 @@ export const ThreatScanner: React.FC<ThreatScannerProps> = ({ activeTab, onTabCh
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedFile(null);
-                      setQrPreview(null);
                     }}
                     className="text-xs text-rose-600 hover:underline pt-1"
                   >

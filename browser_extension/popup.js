@@ -31,7 +31,6 @@ document.getElementById("tab-msg").addEventListener("click", () => {
 
 // Client-side offline fallback heuristic analyzer
 function offlineAnalyze(mode, text) {
-  const lower = text.toLowerCase();
   if (mode === "url") {
     let score = 5;
     let category = "SAFE";
