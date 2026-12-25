@@ -21,8 +21,9 @@ export class ScamPatternDetector implements IDetector {
     if (input.raw && input.raw !== input.normalizedText && !parts.some(p => p.includes(input.raw))) {
       parts.push(input.raw);
     }
-    if (input.normalizedUrl && !parts.some(p => p.includes(input.normalizedUrl))) {
-      parts.push(input.normalizedUrl);
+    const normalizedUrl = input.normalizedUrl;
+    if (normalizedUrl && !parts.some(p => p.includes(normalizedUrl))) {
+      parts.push(normalizedUrl);
     }
     const textToEvaluate = parts.join(' ').trim();
     if (!textToEvaluate) {

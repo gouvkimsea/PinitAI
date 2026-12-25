@@ -302,7 +302,7 @@ export class AnalyzeController {
 
       const messageResult = messageScamEngine.analyze(content);
       const finalRiskScore = Math.max(result.risk_score || 0, messageResult.riskScore || 0);
-      const finalThreatLevel = finalRiskScore >= 80 ? 'MALICIOUS' : finalRiskScore >= 60 ? 'HIGH_RISK' : finalRiskScore >= 40 ? 'SUSPICIOUS' : (result.threatLevel || 'SAFE');
+      const finalThreatLevel = finalRiskScore >= 80 ? 'MALICIOUS' : finalRiskScore >= 60 ? 'HIGH_RISK' : finalRiskScore >= 40 ? 'SUSPICIOUS' : (result.threat_level || 'SAFE');
 
       sendAnalysisResponse(
         res,
