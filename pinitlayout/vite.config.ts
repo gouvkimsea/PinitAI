@@ -6,6 +6,12 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
+    // Prevent Vite from inheriting the parent workspace's Tailwind v3 postcss.config.js
+    css: {
+      postcss: {
+        plugins: [],
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
