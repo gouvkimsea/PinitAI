@@ -30,7 +30,7 @@ The **Pinit AI Browser Extension** provides real-time client-side protection aga
 - Click the **Load unpacked** button.
 - Select the `browser_extension` folder located inside this project:
   ```text
-  d:\prj 2\browser_extension
+  <project-root>/browser_extension
   ```
 
 ### Step 4: Pin to Browser Toolbar
