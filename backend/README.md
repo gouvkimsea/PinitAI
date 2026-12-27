@@ -99,9 +99,9 @@ The backend is engineered to run **zero-dependency out-of-the-box** in local dev
    ```
 
 5. The API will be active at:
-   - **API Root**: `http://localhost:4000/api/v1`
-   - **Health Check**: `http://localhost:4000/api/v1/health`
-   - **Interactive Swagger Docs**: `http://localhost:4000/api/docs`
+   - **API Root**: `http://localhost:5000/api/v1` (or `http://localhost:4000/api/v1` in Docker)
+   - **Health Check**: `http://localhost:5000/api/v1/health`
+   - **Interactive Swagger Docs**: `http://localhost:5000/api/docs`
 
 ---
 
@@ -206,18 +206,19 @@ The system aggregates all detection indicators into an objective 0–100 risk sc
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `PORT` | `4000` | HTTP port for the Express API |
+| `PORT` | `5000` | HTTP port for the Express API (`4000` in Docker) |
 | `NODE_ENV` | `development` | Runtime mode (`development` or `production`) |
 | `DATABASE_URL` | `file:./dev.db` | Prisma database connection string |
 | `REDIS_URL` | *(empty)* | Optional Redis URL for BullMQ. Uses memory queue if empty. |
 | `CLAMAV_HOST` | `localhost` | ClamAV daemon hostname |
 | `CLAMAV_PORT` | `3310` | ClamAV daemon TCP port |
 | `JWT_SECRET` | *(string)* | Secret used to sign authentication tokens |
-| `API_KEY_SECRET` | *(string)* | Salt used for user API key generation |
-| `SCAN_FILE_MAX_SIZE_MB` | `25` | Maximum allowed file upload size in megabytes |
+| `ADMIN_API_KEY` | *(string)* | Shared secret for admin endpoints and AI engine auth |
+| `MAX_FILE_SIZE_BYTES` | `26214400` | Maximum allowed file upload size in bytes (25MB) |
 | `RATE_LIMIT_WINDOW_MS` | `900000` | Rate limiter sliding window (15 minutes) |
-| `RATE_LIMIT_MAX` | `100` | Maximum requests per IP per window |
+| `RATE_LIMIT_MAX_REQUESTS` | `200` | Maximum requests per IP per window |
 | `VIRUSTOTAL_API_KEY` | *(empty)* | Optional external threat intelligence API key |
+| `GEMINI_API_KEY` | *(empty)* | Optional Gemini API key for LLM explanation layer |
 
 ---
 
